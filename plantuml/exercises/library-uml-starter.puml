@@ -27,19 +27,109 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member, today : LocalDate) : Loan
+  + returnItem() : void
+  + placeHold(member : Member) : Hold
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+abstract class LoanableItem {
+  - loanPeriodDays : int
+  - currentLoan : Loan [0..1]
+  - holds : Queue<Hold>
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member, today : LocalDate) : Loan
+  + returnItem() : void
+  + placeHold(member : Member) : Hold
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class Book {
+  + Book(title : String, catalogueNumber : String)
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class DVD {
+  + DVD(title : String, catalogueNumber : String)
+}
 
-' TODO: add the arrows between all of your types.
+class ReferenceItem
+
+class Member {
+  - memberNumber : String
+  - lateFee : BigDecimal
+  + getMemberNumber() : String
+  + getLateFee() : BigDecimal
+  + waiveLateFee() : void
+}
+
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Catalogue {
+  - items : Map<String, Item>
+  + find(catalogueNumber : String) : Item
+  + add(item : Item) : void
+}
+
+class MemberDirectory {
+  - members : Map<String, Member>
+  + login(memberNumber : String) : Member
+}
+
+class Library {
+  - catalogue : Catalogue
+  - memberDirectory : MemberDirectory
+  + login(memberNumber : String) : Member
+  + placeHold(member : Member, catalogueNumber : String) : Hold
+}
+
+class Loan {
+  - borrowedOn : LocalDate
+  - dueOn : LocalDate
+}
+
+class Hold {
+  - placedAt : Instant
+}
+
+Item <|-- LoanableItem
+Item <|-- ReferenceItem
+LoanableItem <|-- Book
+LoanableItem <|-- DVD
+Borrowable <|.. LoanableItem
+Library --> "1" Catalogue
+Library --> "1" MemberDirectory
+Catalogue o-- "0..*" Item : unique catalogue numbers
+MemberDirectory o-- "0..*" Member
+LoanableItem "1" --> "0..1" Loan : currentLoan
+Loan "0..*" --> "1" Member : borrower
+LoanableItem "1" *-- "0..*" Hold : ordered holds
+Hold "0..*" --> "1" Member : requester
+Librarian ..> Catalogue : adds items
+Librarian ..> Member : waives late fee
+
+note right of Book
+  loanPeriodDays = 21
+end note
+note right of DVD
+  loanPeriodDays = 7
+end note
+note right of ReferenceItem
+  Does not implement Borrowable.
+end note
+note bottom of Library
+  placeHold checks Borrowable and delegates.
+  A member must be logged in.
+end note
+note bottom of LoanableItem
+  isOnLoan means currentLoan != null.
+  placeHold requires an active loan, then
+  enqueues and returns a Hold for the member.
+  borrow requires no current loan.
+end note
 
 @enduml
